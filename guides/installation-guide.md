@@ -38,12 +38,17 @@ Este guia detalha como configurar e executar toda a plataforma de agendamento lo
 
 Esta é a forma mais rápida de executar toda a plataforma localmente.
 
-### Passo 1: Clonar Repositório de Infraestrutura
+### Passo 1: Clonar Repositórios
 
 ```bash
-git clone https://github.com/rmaneschy/agendamento-infra.git
-cd agendamento-infra
+# Clonar infraestrutura e backend
+git clone https://github.com/rmaneschy/agendamento-backend.git
+git clone https://github.com/rmaneschy/agendamento-web.git
+
+cd agendamento-backend
 ```
+
+> **Nota**: O repositório `agendamento-backend` contém o `docker-compose.yml` principal com todos os serviços.
 
 ### Passo 2: Configurar Variáveis de Ambiente
 
@@ -98,6 +103,7 @@ Este script irá:
 3. Iniciar infraestrutura (MongoDB, Redis, RabbitMQ, Keycloak)
 4. Aguardar inicialização completa
 5. Iniciar microserviços (Gateway, Clients, Appointments, Notifications, Reports)
+6. Iniciar aplicação web (React + Vite + Nginx)
 6. Iniciar monitoring (Prometheus, Grafana)
 
 **Tempo estimado**: 2-3 minutos
@@ -113,26 +119,22 @@ Saída esperada:
 ✅ MongoDB        - Running (27017)
 ✅ Redis          - Running (6379)
 ✅ RabbitMQ       - Running (5672, 15672)
-✅ Keycloak       - Running (8090)
-✅ Gateway        - Running (8080)
+✅ Keycloak       - Running (8080)
 ✅ Clients        - Running (8081)
-✅ Appointments   - Running (8082)
-✅ Notifications  - Running (8083)
-✅ Reports        - Running (8084)
-✅ Prometheus     - Running (9090)
-✅ Grafana        - Running (3000)
+✅ Web App        - Running (3000)
 ```
 
 ### Passo 5: Acessar Serviços
 
 | Serviço | URL | Credenciais |
 |---------|-----|-------------|
-| **API Gateway** | http://localhost:8080 | - |
-| **Swagger UI** | http://localhost:8080/swagger-ui.html | - |
-| **Keycloak Admin** | http://localhost:8090 | admin / admin123 |
-| **RabbitMQ Management** | http://localhost:15672 | admin / admin123 |
-| **Grafana** | http://localhost:3000 | admin / admin |
-| **Prometheus** | http://localhost:9090 | - |
+| **🌐 Aplicação Web** | http://localhost:3000 | - |
+| **🔑 Keycloak Admin** | http://localhost:8080 | admin / admin123 |
+| **📡 Clients Service** | http://localhost:8081 | - |
+| **📋 Swagger UI (Clients)** | http://localhost:8081/swagger-ui.html | - |
+| **🐰 RabbitMQ Management** | http://localhost:15672 | admin / admin123 |
+| **🗄️ MongoDB** | mongodb://localhost:27017 | admin / admin123 |
+| **⚡ Redis** | redis://localhost:6379 | senha: redis123 |
 
 ### Passo 6: Testar API
 

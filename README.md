@@ -42,11 +42,10 @@ Este repositório contém a **documentação completa** da Plataforma de Agendam
 - [Diagrama de Deployment Kubernetes](./diagrams/deployment-diagram.png)
 - [Código Fonte Mermaid](./diagrams/)
 
-### 📖 [Guias](./guides/)
+### 📚 [Guias](./guides/)
+- [**⚡ Quick Start Guide**](./guides/quick-start.md) - Comece em 5 minutos!
 - [Guia de Instalação Local](./guides/installation-guide.md)
 - [Guia de Deploy em Produção](./guides/deployment-guide.md)
-- [Guia de Desenvolvimento](./guides/development-guide.md)
-- [Guia de Contribuição](./guides/contributing-guide.md)
 
 ### 🔍 [Análise Técnica](./analysis/)
 - [Análise Completa da Solução](./analysis/solution-analysis.md)
