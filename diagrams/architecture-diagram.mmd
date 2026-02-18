@@ -1,0 +1,116 @@
+graph TB
+    subgraph "Client Layer"
+        WEB[Web App<br/>React + Vite]
+        MOBILE[Mobile App<br/>React Native + Expo]
+    end
+
+    subgraph "API Gateway Layer"
+        GATEWAY[API Gateway<br/>Spring Cloud Gateway<br/>Port 8080]
+    end
+
+    subgraph "Microservices Layer"
+        CLIENTS[Clients Service<br/>Spring Boot<br/>Port 8081]
+        APPOINTMENTS[Appointments Service<br/>Spring Boot<br/>Port 8082]
+        NOTIFICATIONS[Notifications Service<br/>Spring Boot<br/>Port 8083]
+        REPORTS[Reports Service<br/>Spring Boot<br/>Port 8084]
+    end
+
+    subgraph "Authentication & Authorization"
+        KEYCLOAK[Keycloak<br/>OAuth2/OIDC<br/>Port 8090]
+    end
+
+    subgraph "Data Layer"
+        MONGO[(MongoDB<br/>Primary Database<br/>Port 27017)]
+        REDIS[(Redis<br/>Cache & Sessions<br/>Port 6379)]
+    end
+
+    subgraph "Message Queue"
+        RABBITMQ[RabbitMQ<br/>Async Messaging<br/>Port 5672]
+    end
+
+    subgraph "Monitoring & Observability"
+        PROMETHEUS[Prometheus<br/>Metrics<br/>Port 9090]
+        GRAFANA[Grafana<br/>Dashboards<br/>Port 3000]
+    end
+
+    subgraph "External Services"
+        GMAIL[Gmail SMTP<br/>Email]
+        TWILIO[Twilio<br/>SMS]
+        FCM[Firebase<br/>Push Notifications]
+        GCAL[Google Calendar<br/>Sync]
+    end
+
+    %% Client connections
+    WEB -->|HTTPS| GATEWAY
+    MOBILE -->|HTTPS| GATEWAY
+
+    %% Gateway routing
+    GATEWAY -->|/api/clients/**| CLIENTS
+    GATEWAY -->|/api/appointments/**| APPOINTMENTS
+    GATEWAY -->|/api/waiting-list/**| APPOINTMENTS
+    GATEWAY -->|/api/notifications/**| NOTIFICATIONS
+    GATEWAY -->|/api/reports/**| REPORTS
+
+    %% Authentication
+    GATEWAY -->|JWT Validation| KEYCLOAK
+    WEB -->|Login/OAuth| KEYCLOAK
+    MOBILE -->|Login/OAuth| KEYCLOAK
+
+    %% Service to Database
+    CLIENTS -->|Read/Write| MONGO
+    APPOINTMENTS -->|Read/Write| MONGO
+    NOTIFICATIONS -->|Read/Write| MONGO
+    REPORTS -->|Read Only| MONGO
+
+    %% Service to Cache
+    CLIENTS -->|Cache| REDIS
+    APPOINTMENTS -->|Cache| REDIS
+    NOTIFICATIONS -->|Cache| REDIS
+    REPORTS -->|Cache| REDIS
+
+    %% Service to Service communication
+    APPOINTMENTS -->|WebClient| CLIENTS
+    NOTIFICATIONS -->|WebClient| CLIENTS
+    NOTIFICATIONS -->|WebClient| APPOINTMENTS
+    REPORTS -->|WebClient| CLIENTS
+    REPORTS -->|WebClient| APPOINTMENTS
+    REPORTS -->|WebClient| NOTIFICATIONS
+
+    %% Message Queue
+    APPOINTMENTS -->|Publish Events| RABBITMQ
+    NOTIFICATIONS -->|Consume Events| RABBITMQ
+
+    %% External integrations
+    NOTIFICATIONS -->|Send Email| GMAIL
+    NOTIFICATIONS -->|Send SMS| TWILIO
+    NOTIFICATIONS -->|Send Push| FCM
+    APPOINTMENTS -->|Sync| GCAL
+
+    %% Monitoring
+    GATEWAY -->|Metrics| PROMETHEUS
+    CLIENTS -->|Metrics| PROMETHEUS
+    APPOINTMENTS -->|Metrics| PROMETHEUS
+    NOTIFICATIONS -->|Metrics| PROMETHEUS
+    REPORTS -->|Metrics| PROMETHEUS
+    PROMETHEUS -->|Data Source| GRAFANA
+
+    %% Styling
+    classDef frontend fill:#61dafb,stroke:#333,stroke-width:2px,color:#000
+    classDef gateway fill:#6db33f,stroke:#333,stroke-width:2px,color:#fff
+    classDef service fill:#6db33f,stroke:#333,stroke-width:2px,color:#fff
+    classDef auth fill:#f0ab00,stroke:#333,stroke-width:2px,color:#000
+    classDef database fill:#47a248,stroke:#333,stroke-width:2px,color:#fff
+    classDef cache fill:#dc382d,stroke:#333,stroke-width:2px,color:#fff
+    classDef queue fill:#ff6600,stroke:#333,stroke-width:2px,color:#fff
+    classDef monitoring fill:#e6522c,stroke:#333,stroke-width:2px,color:#fff
+    classDef external fill:#9b59b6,stroke:#333,stroke-width:2px,color:#fff
+
+    class WEB,MOBILE frontend
+    class GATEWAY gateway
+    class CLIENTS,APPOINTMENTS,NOTIFICATIONS,REPORTS service
+    class KEYCLOAK auth
+    class MONGO database
+    class REDIS cache
+    class RABBITMQ queue
+    class PROMETHEUS,GRAFANA monitoring
+    class GMAIL,TWILIO,FCM,GCAL external

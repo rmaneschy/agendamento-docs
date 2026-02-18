@@ -1,0 +1,187 @@
+graph TB
+    subgraph "Cloud Provider (DigitalOcean / Azure)"
+        subgraph "Load Balancer"
+            LB[Load Balancer<br/>HTTPS/TLS]
+        end
+        
+        subgraph "Kubernetes Cluster"
+            subgraph "Namespace: agendamento-prod"
+                subgraph "Ingress"
+                    INGRESS[Nginx Ingress Controller]
+                end
+                
+                subgraph "Application Pods"
+                    GW1[Gateway Pod 1]
+                    GW2[Gateway Pod 2]
+                    
+                    CS1[Clients Service Pod 1]
+                    CS2[Clients Service Pod 2]
+                    
+                    AS1[Appointments Service Pod 1]
+                    AS2[Appointments Service Pod 2]
+                    
+                    NS1[Notifications Service Pod 1]
+                    NS2[Notifications Service Pod 2]
+                    
+                    RS1[Reports Service Pod 1]
+                end
+                
+                subgraph "StatefulSets"
+                    MONGO1[(MongoDB<br/>Primary)]
+                    MONGO2[(MongoDB<br/>Secondary)]
+                    MONGO3[(MongoDB<br/>Arbiter)]
+                    
+                    REDIS1[(Redis<br/>Master)]
+                    REDIS2[(Redis<br/>Replica)]
+                    
+                    RMQ1[RabbitMQ<br/>Node 1]
+                    RMQ2[RabbitMQ<br/>Node 2]
+                end
+                
+                subgraph "Monitoring Stack"
+                    PROM[Prometheus]
+                    GRAF[Grafana]
+                    JAEGER[Jaeger]
+                end
+                
+                subgraph "Persistent Storage"
+                    PV1[PersistentVolume<br/>MongoDB Data]
+                    PV2[PersistentVolume<br/>Redis Data]
+                    PV3[PersistentVolume<br/>RabbitMQ Data]
+                end
+            end
+        end
+        
+        subgraph "Managed Services"
+            DNS[DNS / Route53]
+            CERT[Certificate Manager]
+            BACKUP[Backup Storage]
+        end
+    end
+    
+    subgraph "External Services"
+        KEYCLOAK_EXT[Keycloak<br/>Auth Server]
+        GMAIL[Gmail SMTP]
+        TWILIO[Twilio API]
+        FCM[Firebase Cloud Messaging]
+    end
+    
+    subgraph "CI/CD Pipeline"
+        GITHUB[GitHub Actions]
+        REGISTRY[Container Registry]
+    end
+
+    %% User connections
+    USER[Users] -->|HTTPS| LB
+    LB -->|Route| INGRESS
+    
+    %% Ingress routing
+    INGRESS -->|/api/**| GW1
+    INGRESS -->|/api/**| GW2
+    INGRESS -->|/grafana| GRAF
+    
+    %% Gateway to services
+    GW1 --> CS1
+    GW1 --> AS1
+    GW1 --> NS1
+    GW1 --> RS1
+    
+    GW2 --> CS2
+    GW2 --> AS2
+    GW2 --> NS2
+    GW2 --> RS1
+    
+    %% Services to databases
+    CS1 --> MONGO1
+    CS2 --> MONGO1
+    AS1 --> MONGO1
+    AS2 --> MONGO1
+    NS1 --> MONGO1
+    NS2 --> MONGO1
+    RS1 --> MONGO1
+    
+    %% MongoDB replication
+    MONGO1 -.->|Replicate| MONGO2
+    MONGO1 -.->|Replicate| MONGO3
+    
+    %% Services to cache
+    CS1 --> REDIS1
+    CS2 --> REDIS1
+    AS1 --> REDIS1
+    AS2 --> REDIS1
+    NS1 --> REDIS1
+    NS2 --> REDIS1
+    RS1 --> REDIS1
+    
+    %% Redis replication
+    REDIS1 -.->|Replicate| REDIS2
+    
+    %% Services to message queue
+    AS1 --> RMQ1
+    AS2 --> RMQ1
+    NS1 --> RMQ1
+    NS2 --> RMQ1
+    
+    %% RabbitMQ clustering
+    RMQ1 -.->|Cluster| RMQ2
+    
+    %% Persistent volumes
+    MONGO1 --> PV1
+    REDIS1 --> PV2
+    RMQ1 --> PV3
+    
+    %% Monitoring
+    GW1 -->|Metrics| PROM
+    GW2 -->|Metrics| PROM
+    CS1 -->|Metrics| PROM
+    CS2 -->|Metrics| PROM
+    AS1 -->|Metrics| PROM
+    AS2 -->|Metrics| PROM
+    NS1 -->|Metrics| PROM
+    NS2 -->|Metrics| PROM
+    RS1 -->|Metrics| PROM
+    
+    PROM --> GRAF
+    
+    GW1 -->|Traces| JAEGER
+    CS1 -->|Traces| JAEGER
+    AS1 -->|Traces| JAEGER
+    NS1 -->|Traces| JAEGER
+    
+    %% External services
+    GW1 -->|Auth| KEYCLOAK_EXT
+    GW2 -->|Auth| KEYCLOAK_EXT
+    NS1 --> GMAIL
+    NS2 --> GMAIL
+    NS1 --> TWILIO
+    NS2 --> TWILIO
+    NS1 --> FCM
+    NS2 --> FCM
+    
+    %% Managed services
+    LB --> DNS
+    LB --> CERT
+    MONGO1 -.->|Backup| BACKUP
+    
+    %% CI/CD
+    GITHUB -->|Build & Push| REGISTRY
+    REGISTRY -->|Deploy| GW1
+    REGISTRY -->|Deploy| CS1
+    REGISTRY -->|Deploy| AS1
+    REGISTRY -->|Deploy| NS1
+    REGISTRY -->|Deploy| RS1
+
+    %% Styling
+    classDef pod fill:#326ce5,stroke:#fff,stroke-width:2px,color:#fff
+    classDef stateful fill:#ff6b6b,stroke:#fff,stroke-width:2px,color:#fff
+    classDef storage fill:#51cf66,stroke:#fff,stroke-width:2px,color:#fff
+    classDef monitoring fill:#ffd43b,stroke:#333,stroke-width:2px,color:#000
+    classDef external fill:#9b59b6,stroke:#fff,stroke-width:2px,color:#fff
+    classDef cicd fill:#ff922b,stroke:#fff,stroke-width:2px,color:#fff
+
+    class GW1,GW2,CS1,CS2,AS1,AS2,NS1,NS2,RS1 pod
+    class MONGO1,MONGO2,MONGO3,REDIS1,REDIS2,RMQ1,RMQ2 stateful
+    class PV1,PV2,PV3 storage
+    class PROM,GRAF,JAEGER monitoring
+    class KEYCLOAK_EXT,GMAIL,TWILIO,FCM external
+    class GITHUB,REGISTRY cicd

@@ -1,0 +1,114 @@
+sequenceDiagram
+    participant User as Usuário
+    participant Web as Web/Mobile App
+    participant Gateway as API Gateway
+    participant Auth as Keycloak
+    participant Appt as Appointments Service
+    participant Client as Clients Service
+    participant Notif as Notifications Service
+    participant Queue as RabbitMQ
+    participant DB as MongoDB
+    participant Cache as Redis
+
+    %% Fluxo 1: Autenticação
+    rect rgb(240, 240, 240)
+        Note over User,Auth: 1. Autenticação
+        User->>Web: Login
+        Web->>Gateway: POST /oauth/login
+        Gateway->>Auth: Validate credentials
+        Auth-->>Gateway: JWT Token
+        Gateway-->>Web: Access Token + Refresh Token
+        Web-->>User: Login Success
+    end
+
+    %% Fluxo 2: Criar Agendamento
+    rect rgb(230, 245, 255)
+        Note over User,Queue: 2. Criar Agendamento
+        User->>Web: Agendar consulta
+        Web->>Gateway: POST /api/appointments
+        Gateway->>Auth: Validate JWT
+        Auth-->>Gateway: Token Valid
+        Gateway->>Appt: Create appointment
+        
+        Appt->>Client: GET /api/clients/{id}
+        Client->>Cache: Check cache
+        Cache-->>Client: Cache miss
+        Client->>DB: Query client
+        DB-->>Client: Client data
+        Client->>Cache: Store in cache
+        Client-->>Appt: Client details
+        
+        Appt->>DB: Save appointment
+        DB-->>Appt: Appointment saved
+        
+        Appt->>Queue: Publish AppointmentCreated event
+        Queue-->>Notif: Consume event
+        
+        Notif->>DB: Log notification
+        Notif->>Client: GET client contact
+        Client-->>Notif: Email/Phone
+        Notif->>Notif: Send email/SMS
+        
+        Appt-->>Gateway: Appointment created
+        Gateway-->>Web: 201 Created
+        Web-->>User: Consulta agendada!
+    end
+
+    %% Fluxo 3: Cancelamento com Fila de Espera
+    rect rgb(255, 245, 230)
+        Note over User,Queue: 3. Cancelamento + Sugestão de Encaixe
+        User->>Web: Cancelar consulta
+        Web->>Gateway: PUT /api/appointments/{id}/cancel
+        Gateway->>Appt: Cancel appointment
+        
+        Appt->>DB: Update status to CANCELLED
+        DB-->>Appt: Updated
+        
+        Appt->>DB: Query waiting list
+        DB-->>Appt: Next in queue
+        
+        Appt->>Queue: Publish AppointmentCancelled event
+        Queue-->>Notif: Consume event
+        
+        Notif->>Client: GET next client
+        Client-->>Notif: Client details
+        Notif->>Notif: Send "Vaga disponível" notification
+        
+        Appt-->>Gateway: Cancelled + Next suggestion
+        Gateway-->>Web: 200 OK + Next patient
+        Web-->>User: Cancelado! Próximo: João Silva
+    end
+
+    %% Fluxo 4: Relatório Mensal
+    rect rgb(240, 255, 240)
+        Note over User,Cache: 4. Gerar Relatório Mensal
+        User->>Web: Ver relatórios
+        Web->>Gateway: GET /api/reports/monthly?month=2025-02
+        Gateway->>Reports: Get monthly report
+        
+        Reports->>Cache: Check cached report
+        Cache-->>Reports: Cache miss
+        
+        par Aggregate data from services
+            Reports->>Appt: GET /api/appointments/stats
+            Appt->>DB: Aggregate appointments
+            DB-->>Appt: Statistics
+            Appt-->>Reports: Appointment stats
+        and
+            Reports->>Client: GET /api/clients/count
+            Client->>DB: Count clients
+            DB-->>Client: Total count
+            Client-->>Reports: Client count
+        and
+            Reports->>Notif: GET /api/notifications/count
+            Notif->>DB: Count notifications
+            DB-->>Notif: Total sent
+            Notif-->>Reports: Notification count
+        end
+        
+        Reports->>Reports: Calculate metrics
+        Reports->>Cache: Store report (TTL 1h)
+        Reports-->>Gateway: Monthly report
+        Gateway-->>Web: Report data
+        Web-->>User: Exibir relatório
+    end
